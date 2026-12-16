@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memoria · Agentic SDLC</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+    <rect width="32" height="32" rx="8" fill="#125847"/>
+    <path d="M7 22V12l5-3v10zm7 2V9l5-3v15zm7-3v-9l4-2v9z" fill="#d5efcb"/>
+  </svg>
+  <b>Agentic SDLC</b><span id="project"></span><small>Revisión local</small>
+</div></header>
+<main class="wrap">
+  <div class="heading"><div><h1>Memoria de decisiones</h1>
+    <p>Recupera el motivo de un cambio y consulta su fuente.</p></div>
+    <button class="primary" id="create" disabled>＋ Nueva propuesta</button>
+  </div>
+  <div class="tools">
+    <button id="confirmed" aria-pressed="true">Confirmadas</button>
+    <button id="pending" aria-pressed="false">Por revisar</button>
+    <button id="refresh" title="Actualizar" aria-label="Actualizar">↻</button>
+  </div>
+  <p role="status" id="status"></p>
+  <section class="layout" aria-label="Decisiones">
+    <aside><div class="search"><input id="query" type="search" placeholder="Buscar por texto o fuente" aria-label="Buscar por texto o fuente"></div>
+      <div id="list"></div></aside>
+    <article id="detail" tabindex="-1"></article>
+  </section>
+</main>
+<dialog id="compose" aria-labelledby="composeTitle">
+  <form><h2 id="composeTitle">Nueva propuesta</h2>
+    <label>Tipo<select name="kind"><option value="MD">Microdecisión</option><option>ADR</option><option>PDR</option></select></label>
+    <label>Título<input name="title" maxlength="140" required></label>
+    <label>Decisión y motivo<textarea name="body" rows="5" maxlength="6000" placeholder="¿Qué elegimos, por qué y cuándo conviene revisarlo?" required></textarea></label>
+    <label>Fuente y versión<input name="source" placeholder="Documento y revisión, PR o commit" required maxlength="300"></label>
+    <p>Usa solo información autorizada. Omite secretos y transcripciones.</p>
+    <p class="error" role="alert"></p>
+    <footer><button type="button">Cancelar</button><button class="primary">Enviar a revisión</button></footer>
+  </form>
+</dialog>
+<dialog id="review" aria-labelledby="action">
+  <form><h2 id="action"></h2><strong id="subject"></strong><p id="effect"></p>
+    <p class="error" role="alert"></p>
+    <footer><button type="button" autofocus>Cancelar</button><button class="primary" id="accept"></button></footer>
+  </form>
+</dialog>
+</body>
+</html>
