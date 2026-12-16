@@ -12,16 +12,21 @@ const actions = {
   dismissed: ["Descartar", "La propuesta saldrá de la bandeja y quedará fuera de las consultas."],
   withdrawn: ["Retirar", "La decisión dejará de aparecer en futuras consultas. El historial local se conserva."]
 };
-async function api(path, data) {
-  const res = await fetch("/v1/" + path, {
+async function api(path, data, version = 1) {
+  const res = await fetch("/v" + version + "/" + path, {
     method: data ? "POST" : "GET",
     headers: {Authorization:"Bearer " + token, "Content-Type":"application/json"},
     body: data ? JSON.stringify(data) : undefined
   });
   if (res.status === 401) throw Error("Abre el enlace de revisión que muestra el servidor local.");
+  if (res.status === 404) throw Error("El registro ya no está disponible. Actualiza la vista.");
+  if (res.status === 400 && version === 2) throw Error("Revisa los identificadores, las propiedades y los tipos admitidos por el catálogo.");
   if (res.status === 409) throw Error("Esta revisión ya cambió. Cancela y actualiza la lista.");
   if (!res.ok) throw Error("No se pudo completar la operación. Revisa los datos y la conexión.");
-  return res.json();
+  const result = await res.json();
+  if (result.schema !== version || (el("project").textContent && result.project !== el("project").textContent))
+    throw Error("El proyecto o la versión del servicio han cambiado. Vuelve a abrir la sesión.");
+  return result;
 }
 function node(tag, text) {
   const n = document.createElement(tag);
@@ -63,6 +68,23 @@ function render() {
   detail.append(footer);
 }
 async function load(message = "") {
+  const exploring = state === "knowledge";
+  document.querySelector("h1").textContent = exploring ? "Conocimiento del proyecto" : "Memoria de decisiones";
+  document.querySelector(".heading p").textContent = exploring ?
+    "Define conceptos y sigue los vínculos entre fichas y decisiones." :
+    "Recupera el motivo de un cambio y consulta su fuente.";
+  el("decisions").hidden = exploring;
+  el("explorer").hidden = !exploring;
+  el("create").hidden = exploring;
+  el("knowledge").setAttribute("aria-pressed", String(exploring));
+  if (exploring) {
+    records = [];
+    el("list").replaceChildren();
+    el("detail").replaceChildren();
+    for (const id of ["confirmed", "pending"]) el(id).setAttribute("aria-pressed", "false");
+    return explore(message, selected);
+  }
+  for (const id of ["directory","inspector","catalogBar"]) el(id).replaceChildren();
   const seq = ++request;
   el("list").replaceChildren();
   el("detail").replaceChildren();
@@ -127,7 +149,7 @@ el("create").onclick = () => openForm("compose", async form => {
   const result = await api("decisions", Object.fromEntries(new FormData(form)));
   change("pending", "Propuesta pendiente de revisión.", result.id);
 });
-for (const id of ["confirmed","pending"]) el(id).onclick = () => change(id);
+for (const id of ["confirmed","pending","knowledge"]) el(id).onclick = () => change(id);
 el("query").oninput = () => load();
 el("refresh").onclick = () => load();
 load();

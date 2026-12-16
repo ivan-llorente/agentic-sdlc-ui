@@ -1,17 +1,29 @@
 # Agentic SDLC · Memoria de decisiones
 
-Interfaz web de propuesta, revisión y consulta. El servicio local entrega los tres archivos de la interfaz desde el mismo origen. Las fuentes se muestran como texto declarado. La vista se actualiza al consultar o al pulsar el botón de actualización. No abras el HTML directamente.
+Interfaz web de propuesta, revisión y consulta. El servicio local entrega los recursos de la interfaz desde el mismo origen. Las fuentes se muestran como texto declarado. La vista se actualiza al consultar o al pulsar el botón de actualización. No abras el HTML directamente.
 
 La prueba opcional requiere Playwright para Python y Chromium (en PATH o instalado por Playwright). Desde el directorio padre ejecuta `python3 agentic-sdlc-ui/test_ui.py`. Usa un directorio temporal y datos ficticios.
 
+## Probar el catálogo desde la web
+
+1. Confirma una decisión en «Por revisar». Abre «Conocimiento» y pulsa «Tipos de ficha». Crea un tipo, añade una propiedad y publica con una referencia de origen.
+2. En «Tipos de vínculo» registra una relación desde Decisión hacia ese tipo. Escribe cómo debe leerse en cada sentido. El identificador es estable y la etiqueta se puede cambiar.
+3. Pulsa «Nueva ficha», completa el formulario generado y confirma la propuesta tras revisar su contenido. Selecciona la decisión y pulsa «Vincular ficha». El vínculo tiene su propia fuente y pasa por una segunda revisión.
+4. Abre otra sesión con la URL privada o pulsa actualizar. Navega en ambos sentidos, retira la decisión desde la pestaña «Confirmadas» y vuelve a consultar la ficha.
+
+Las etiquetas corresponden a la versión actual. La web muestra el número de catálogo de origen. El cliente de terminal permite consultar esa versión. La sesión solo se actualiza al consultar. La pestaña de conocimiento requiere el servicio v2. Con Playwright y Chromium disponibles, ejecuta `python3 -B -m unittest -v` en este repositorio para incluir la prueba entre sesiones.
+
 ## Probar el recorrido completo
 
-Prototipo para un único usuario local de confianza. Usa Python 3.11 o posterior en Linux o macOS. El servicio y el cliente usan la biblioteca estándar. Desde un directorio de trabajo nuevo, deja estos tres repositorios como hermanos.
+Prototipo para un único usuario local de confianza. Usa Python 3.11 o posterior en Linux o macOS. La terminal usa la biblioteca estándar. El servicio utiliza jsonschema en un entorno virtual. Desde un directorio de trabajo nuevo, deja estos tres repositorios como hermanos. Los comandos usan las ramas de prueba. Tras su integración se puede omitir la opción de rama en los tres repositorios.
 
 ```sh
-git clone https://github.com/ivan-llorente/agentic-sdlc.git
-git clone https://github.com/ivan-llorente/agentic-sdlc-brain.git
-git clone https://github.com/ivan-llorente/agentic-sdlc-ui.git
+git clone --branch codex/catalogo-v2 https://github.com/ivan-llorente/agentic-sdlc.git
+git clone --branch codex/catalogo-v2 https://github.com/ivan-llorente/agentic-sdlc-brain.git
+git clone --branch codex/catalogo-v2 https://github.com/ivan-llorente/agentic-sdlc-ui.git
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install -r agentic-sdlc-brain/requirements.txt
 python3 agentic-sdlc-brain/server.py --project laboratorio --data ./datos-lab
 ```
 
