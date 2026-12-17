@@ -33,7 +33,7 @@ function group(parent, title) {
   parent.append(box);
   return box;
 }
-function editor(catalog, path, title, action, build) {
+function editor(catalog, path, title, action, build, returnId) {
   const fields = el("fields");
   fields.replaceChildren();
   el("editTitle").textContent = title;
@@ -62,7 +62,7 @@ function editor(catalog, path, title, action, build) {
       el("edit").close();
       const message = path === "catalog" ? "Catálogo publicado." :
         path === "review" ? "Revisión guardada." : "Propuesta pendiente de confirmación.";
-      change("knowledge", message, result.state === "pending" || result.state === "confirmed" ? result.id : null);
+      change("knowledge", message, returnId || (result.state === "pending" || result.state === "confirmed" ? result.id : null));
     } catch (e) {
       error.textContent = e.message;
     } finally {
@@ -207,7 +207,7 @@ function reviewAction(catalog, record, target) {
       target === "confirmed" ? "Quedará disponible para este proyecto. Confirmarlo no crea una norma." :
       "La propuesta dejará de estar disponible para revisión."));
     return () => ({...endpoints(record),state:target});
-  }), target === "confirmed");
+  }, record.origin?.id), target === "confirmed");
 }
 function describe(parent, catalog, record) {
   const type = definition(catalog.concepts, record.type);
@@ -269,6 +269,7 @@ async function explore(message, focus) {
   const status = el("status"), bar = el("catalogBar"), list = el("directory"), detail = el("inspector");
   function clear() { for (const node of [bar,list,detail]) node.replaceChildren(); }
   clear();
+  inspectedDecision = undefined;
   status.textContent = "Consultando el catálogo…";
   status.className = "";
   try {
@@ -277,7 +278,8 @@ async function explore(message, focus) {
       throw Error("El catálogo incluye tipos de valor incompatibles. Actualiza el cliente.");
     const [{items},{items:pending}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
     if (seq !== request) return;
-    const current = [...pending,...items].find(r=>r.id===focus) || pending[0] || items[0];
+    const current = [...pending,...items].find(r=>r.id===focus) || (!focus && (pending[0] || items[0]));
+    if (focus && !current) throw Error("La ficha ya no está disponible. Abre Conocimiento para elegir otra.");
     const answer = current?.state === "confirmed" ?
       await getKnowledge("items?id=" + encodeURIComponent(current.id)) : null;
     if (seq !== request) return;
@@ -295,12 +297,14 @@ async function explore(message, focus) {
       for (const row of rows) {
         const b = button("",()=>change("knowledge","",row.id));
         const type = definition(row.target ? catalog.relations : catalog.concepts,row.type);
-        b.append(node("span",display(type)),node("b",row.target ? row.origin.title+" → "+row.target.title : row.title));
+        b.append(node("span",display(type)),node("b",row.target ? row.origin.title+" → "+row.target.title : row.title),
+          node("span",row.id));
         b.setAttribute("aria-current",String(row.id===current.id));
         list.append(b);
       }
     }
     selected = current?.id;
+    if (current?.type === "decision" && answer) inspectedDecision = selected;
     if (current) inspect(catalog,answer?.item || current, answer?.links || [],items);
     else detail.append(node("h2","Define el vocabulario de tu proyecto"),
       node("p","Crea un tipo de ficha con sus propiedades. Luego registra una ficha y confirma su contenido para poder vincularla."));
@@ -311,5 +315,10 @@ async function explore(message, focus) {
     clear();
     status.className = "error";
     status.textContent = message + " " + e.message;
+    if (focus) {
+      detail.append(node("h2","No se puede continuar con esta ficha"),
+        button("Volver al catálogo",()=>change("knowledge")));
+      detail.focus();
+    }
   }
 }

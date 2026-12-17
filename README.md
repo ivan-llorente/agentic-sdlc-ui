@@ -4,6 +4,12 @@ Interfaz web de propuesta, revisión y consulta. El servicio local entrega los r
 
 La prueba opcional requiere Playwright para Python y Chromium (en PATH o instalado por Playwright). Desde el directorio padre ejecuta `python3 agentic-sdlc-ui/test_ui.py`. Usa un directorio temporal y datos ficticios.
 
+## Continuar desde una decisión
+
+En una decisión confirmada pulsa «Ver vínculos». «Ver decisión» devuelve el foco al detalle de ese mismo UUID. Si deja de estar disponible, elige otra ficha explícitamente. Comprueba el UUID al distinguir homónimos. Los cambios externos se ven al volver a consultar.
+
+Para crear propuestas se requiere la versión del servicio con recibos v1. Ante un fallo, comprueba la bandeja. Si se perdió la respuesta, la misma pestaña conserva una clave por proyecto y huella del contenido hasta recuperar el recibo. Reenvía sin cambios. Al cambiar de pestaña, editar o usar versiones anteriores concilia antes de repetir. La identidad no depende del título.
+
 ## Probar el catálogo desde la web
 
 1. Confirma una decisión en «Por revisar». Abre «Conocimiento» y pulsa «Tipos de ficha». Crea un tipo, añade una propiedad y publica con una referencia de origen.

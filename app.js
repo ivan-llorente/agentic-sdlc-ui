@@ -5,7 +5,7 @@ if (location.hash) {
   history.replaceState(null, "", "/");
   sessionStorage.setItem("review", token);
 }
-let state = "confirmed", selected, records = [], request = 0;
+let state = "confirmed", selected, inspectedDecision, records = [], request = 0;
 const labels = {MD:"Microdecisión", ADR:"Arquitectura", PDR:"Producto"};
 const actions = {
   confirmed: ["Confirmar", "La decisión estará disponible para consultas en este proyecto. Confirmarla no crea una norma."],
@@ -37,7 +37,13 @@ function render() {
   const list = el("list"), detail = el("detail");
   list.replaceChildren();
   detail.replaceChildren();
-  const item = records.find(r => r.id === selected) || records[0];
+  const item = selected ? records.find(r => r.id === selected) : records[0];
+  if (selected && !item) {
+    detail.append(node("h2", "La decisión ya no está disponible en esta lista."),
+      button("Volver a la lista", () => change(state)));
+    detail.focus();
+    return;
+  }
   if (!item) {
     const filtered = el("query").value.trim();
     detail.append(node("h2", filtered ? "Sin coincidencias" :
@@ -50,7 +56,7 @@ function render() {
   for (const r of records) {
     const button = node("button", "");
     button.setAttribute("aria-current", String(r.id === selected));
-    button.append(node("span", labels[r.kind] + " · " + r.changed.slice(0,10)), node("b", r.title));
+    button.append(node("span", labels[r.kind] + " · " + r.changed.slice(0,10)), node("b", r.title), node("span", r.id));
     button.onclick = () => { selected = r.id; render(); detail.focus(); };
     list.append(button);
   }
@@ -59,6 +65,8 @@ function render() {
     node("p", item.source), node("span", item.id + " · rev. " + item.revision),
     node("span", "Origen " + item.channel + " · " + new Date(item.changed).toLocaleString("es")));
   const footer = node("footer", "");
+  if (state === "confirmed")
+    footer.append(button("Ver vínculos", () => change("knowledge", "", item.id)));
   for (const target of state === "pending" ? ["dismissed", "confirmed"] : ["withdrawn"]) {
     const button = node("button", actions[target][0]);
     if (target === "confirmed") button.className = "primary";
@@ -67,7 +75,7 @@ function render() {
   }
   detail.append(footer);
 }
-async function load(message = "") {
+async function load(message = "", focus = false) {
   const exploring = state === "knowledge";
   document.querySelector("h1").textContent = exploring ? "Conocimiento del proyecto" : "Memoria de decisiones";
   document.querySelector(".heading p").textContent = exploring ?
@@ -100,6 +108,7 @@ async function load(message = "") {
     el("create").disabled = false;
     el("status").textContent = message || (records.length + (records.length === 1 ? " resultado" : " resultados"));
     render();
+    if (focus) el("detail").focus();
   } catch (e) {
     if (seq !== request) return;
     el("create").disabled = true;
@@ -111,7 +120,7 @@ function change(next, message, id) {
   state = next;
   selected = id;
   el("query").value = "";
-  load(message);
+  load(message, Boolean(id));
 }
 function openForm(id, submit) {
   const dialog = el(id), form = dialog.querySelector("form");
@@ -122,6 +131,7 @@ function openForm(id, submit) {
   dialog.oncancel = e => { if (buttons[1].disabled) e.preventDefault(); };
   form.onsubmit = async e => {
     e.preventDefault();
+    if (buttons[1].disabled) return;
     buttons.forEach(b => b.disabled = true);
     try {
       await submit(form);
@@ -142,14 +152,34 @@ function review(item, target) {
   el("accept").textContent = actions[target][0];
   openForm("review", async () => {
     await api("review", {id:item.id, revision:item.revision, state:target});
-    change(target === "confirmed" ? target : state, "Revisión guardada.", item.id);
+    change(target === "confirmed" ? target : state, "Revisión guardada.", target === "confirmed" ? item.id : null);
   });
 }
 el("create").onclick = () => openForm("compose", async form => {
-  const result = await api("decisions", Object.fromEntries(new FormData(form)));
-  change("pending", "Propuesta pendiente de revisión.", result.id);
+  const body = Object.fromEntries(new FormData(form));
+  // Persist only the operation key and fingerprint in this tab, never the draft.
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  const slot = "proposal:" + el("project").textContent + ":" + Array.from(digest).join("-");
+  const key = sessionStorage.getItem(slot) || crypto.randomUUID();
+  sessionStorage.setItem(slot, key);
+  let result;
+  try {
+    result = await api("decisions", {...body, request_id:key});
+  } catch (error) {
+    throw Error(error.message + " Comprueba la bandeja antes de editar. Reenviar sin cambios en esta pestaña conserva la clave " + key + ".");
+  }
+  sessionStorage.removeItem(slot);
+  change("pending", result.replayed ? "Recibo recuperado. Comprueba el estado actual." :
+    "Propuesta pendiente de revisión.", result.id);
 });
-for (const id of ["confirmed","pending","knowledge"]) el(id).onclick = () => change(id);
-el("query").oninput = () => load();
+for (const id of ["confirmed","pending","knowledge"]) el(id).onclick = () => {
+  if (state === "knowledge" && id === "confirmed") {
+    change(id, "", inspectedDecision);
+    return;
+  }
+  change(id, "", state === "confirmed" && id === "knowledge" ? selected : undefined);
+};
+el("query").oninput = () => { selected = undefined; load(); };
 el("refresh").onclick = () => load();
 load();
