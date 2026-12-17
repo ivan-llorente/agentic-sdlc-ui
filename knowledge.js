@@ -218,9 +218,49 @@ function describe(parent, catalog, record) {
     parent.append(node("h3",property.label),node("p",typeof value === "boolean" ? (value ? "Sí" : "No") : String(value)));
   }
 }
-function inspect(catalog, record, links, items) {
+function utc(stamp) {
+  return stamp ? stamp.replace("T"," ").replace(/(\.0+)?(Z|\+00:00)$/," UTC") : "Inicio desconocido";
+}
+function inspectMove(detail, catalog, move) {
+  const subject = move.subject;
+  const type = definition(catalog.concepts,subject.type);
+  const review = (state, label) => button(label, () => {
+    editor(catalog,"review",label,label,fields => {
+      fields.append(node("strong",subject.title + " · " + subject.id),
+        node("p",move.source),node("p",state === "confirmed" ?
+        "Se conservarán la identidad y los vínculos en " + move.destination + ". Los archivos permanecerán intactos." :
+        "Se descartará esta propuesta. La ubicación confirmada se mantendrá sin cambios."));
+      return () => ({...endpoints(move),state});
+    },subject.id);
+    el("edit").querySelector("footer button").focus();
+  }, state === "confirmed");
+  detail.append(node("span","Traslado pendiente · " + type.label + " · " + definition(type.properties,move.field).label),node("h2","¿Es el mismo objeto?"));
+  const comparison = node("div","");
+  comparison.className = "comparison";
+  for (const [label,value] of [["Origen",move.original],["Destino propuesto",move.destination]]) {
+    const cell = node("div",label);
+    cell.append(node("b",value));
+    comparison.append(cell);
+  }
+  detail.append(comparison,node("h3","Ficha"),node("p",subject.title + " · rev. " + move.subject_rev),
+    node("span",subject.id),node("h3","Fuente de la propuesta"),node("p",move.source),
+    node("h3","Vigente desde"),node("p",utc(move.valid_from)));
+  const choices = node("div","");
+  choices.className = "choices";
+  choices.append(review("dismissed","Descartar propuesta"));
+  if (move.obsolete) {
+    detail.append(node("p","La ubicación ha cambiado. Descarta esta propuesta y revisa la ficha actual."));
+    choices.append(button("Ver ficha actual",()=>change("knowledge","",subject.id)));
+  } else {
+    detail.append(node("p","Si confirmas, la ficha conservará su identidad y sus vínculos en la nueva ubicación. Los archivos permanecerán intactos."));
+    choices.append(review("confirmed","Confirmar continuidad"));
+  }
+  detail.append(choices);
+}
+function inspect(catalog, record, links, items, locations=[]) {
   const detail = el("inspector");
   detail.replaceChildren();
+  if (record.subject) return inspectMove(detail,catalog,record);
   const pending = record.state === "pending";
   if (record.target) {
     const relation = definition(catalog.relations,record.type);
@@ -238,6 +278,17 @@ function inspect(catalog, record, links, items) {
   if (pending) {
     actionsRow.append(reviewAction(catalog,record,"dismissed"),reviewAction(catalog,record,"confirmed"));
     return;
+  }
+  if (locations.length) {
+    const history = node("details","");
+    history.open = true;
+    history.append(node("summary","Historial de ubicación · " + locations.length));
+    for (const entry of [...locations].reverse()) {
+      history.append(node("strong",entry.value),node("p","Vigente desde · " + utc(entry.valid_from)),
+        node("p","Confirmación · " + utc(entry.recorded_at) + " · " + entry.actor),
+        node("span",entry.source));
+    }
+    detail.append(history);
   }
   const relations = catalog.relations.filter(r=>r.origin===record.type && items.some(i=>i.type===r.target));
   if (relations.length)
@@ -276,14 +327,14 @@ async function explore(message, focus) {
     const catalog = await getKnowledge("catalog");
     if (catalog.capabilities.primitives.some(p=>!["string","integer","boolean"].includes(p)))
       throw Error("El catálogo incluye tipos de valor incompatibles. Actualiza el cliente.");
-    const [{items},{items:pending}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
+    const [{items},{items:pending,moves=[]}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
     if (seq !== request) return;
-    const current = [...pending,...items].find(r=>r.id===focus) || (!focus && (pending[0] || items[0]));
+    const current = [...moves,...pending,...items].find(r=>r.id===focus) || (!focus && (moves[0] || pending[0] || items[0]));
     if (focus && !current) throw Error("La ficha ya no está disponible. Abre Conocimiento para elegir otra.");
     const answer = current?.state === "confirmed" ?
       await getKnowledge("items?id=" + encodeURIComponent(current.id)) : null;
     if (seq !== request) return;
-    if ([...items,...pending].some(row=>row.version>catalog.version) ||
+    if ([...items,...pending,...moves].some(row=>row.version>catalog.version) ||
         answer?.links.some(link=>link.version>catalog.version))
       throw Error("El catálogo cambió. Actualiza la vista.");
     el("project").textContent = catalog.project;
@@ -291,24 +342,30 @@ async function explore(message, focus) {
       button("Tipos de ficha",()=>editType(catalog,false)),
       button("Tipos de vínculo",()=>editType(catalog,true)));
     if (catalog.concepts.length>1) bar.append(button("Nueva ficha",()=>editItem(catalog),true));
-    for (const [rows,title] of [[pending,"Por revisar"],[items,"Confirmadas"]]) {
+    for (const [rows,title] of [[moves,"Traslados pendientes"],[pending,"Por revisar"],[items,"Confirmadas"]]) {
       if (!rows.length) continue;
       list.append(node("h3",title + " · " + rows.length));
       for (const row of rows) {
         const b = button("",()=>change("knowledge","",row.id));
-        const type = definition(row.target ? catalog.relations : catalog.concepts,row.type);
-        b.append(node("span",display(type)),node("b",row.target ? row.origin.title+" → "+row.target.title : row.title),
-          node("span",row.id));
+        if (row.subject) {
+          const type = definition(catalog.concepts,row.subject.type);
+          b.append(node("span","Traslado · " + type.label),node("b",row.original+" → "+row.destination),
+            node("span",row.subject.title));
+        } else {
+          const type = definition(row.target ? catalog.relations : catalog.concepts,row.type);
+          b.append(node("span",display(type)),node("b",row.target ? row.origin.title+" → "+row.target.title : row.title),
+            node("span",row.location?.value || row.id));
+        }
         b.setAttribute("aria-current",String(row.id===current.id));
         list.append(b);
       }
     }
     selected = current?.id;
     if (current?.type === "decision" && answer) inspectedDecision = selected;
-    if (current) inspect(catalog,answer?.item || current, answer?.links || [],items);
+    if (current) inspect(catalog,answer?.item || current, answer?.links || [],items,answer?.locations);
     else detail.append(node("h2","Define el vocabulario de tu proyecto"),
       node("p","Crea un tipo de ficha con sus propiedades. Luego registra una ficha y confirma su contenido para poder vincularla."));
-    status.textContent = message || "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.";
+    status.textContent = message || (current?.subject ? "Revisa la evidencia antes de confirmar la continuidad de la ficha." : "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.");
     if (focus) detail.focus();
   } catch (e) {
     if (seq !== request) return;

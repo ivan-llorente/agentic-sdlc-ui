@@ -43,3 +43,9 @@ python3 agentic-sdlc/recall.py --data ./datos-lab find referencia
 La primera consulta devuelve una lista vacía. En «Por revisar», actualiza, lee la propuesta y confirma. Repite la consulta desde otra terminal. Reinicia el servidor con el mismo directorio y repite. Para retirar el registro usa «Confirmadas» y «Retirar». La consulta siguiente debe quedar vacía. Al reiniciar cambia la URL de revisión.
 
 Usa un directorio privado nuevo por proyecto fuera de los repositorios. No compartas la URL, el historial de consola, la base ni client.json. Las credenciales de sesión son locales. No hay aislamiento frente a otros procesos con tu cuenta, acreditación individual, cifrado en disco ni autorización empresarial. No expongas el puerto ni uses datos sensibles. Retirar excluye de consultas futuras y conserva el historial local. No borra copias ya leídas. Confirmar una decisión no crea una norma.
+
+## Comprobar un traslado
+
+Con el servicio y el portal actualizados como carpetas hermanas, ejecuta `python3 -B ../agentic-sdlc-brain/demo.py` desde el portal. Abre la dirección de revisión local, selecciona **Conocimiento** y elige el traslado pendiente. Verifica la propiedad, el identificador de ficha, la fuente y el instante de vigencia. Confirma la continuidad o descarta la propuesta y examina el historial. No se mueve ningún archivo. La confirmación solo acredita la actuación del rol local.
+
+La prueba `python3 -B -m unittest test_transfer` recorre ambos desenlaces por teclado y comprueba la respuesta a una segunda revisión concurrente.

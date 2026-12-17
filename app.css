@@ -86,3 +86,12 @@ dialog p{font-size:14px}
 #catalogBar{gap:8px}
 #catalogBar button{padding:9px 12px}
 #fields select{max-width:100%}
+
+.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.comparison div{padding:14px 16px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:14px}
+.comparison div:last-child{background:#e8f3eb}
+.comparison b{display:block;color:var(--green);font:600 16px/1.5 monospace;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+#inspector details{margin-top:24px;padding:14px 18px;border:1px solid var(--line);border-radius:10px}
+#inspector summary{cursor:pointer;color:var(--green);font-weight:600}
+#inspector details p{font-size:14px;margin:6px 0}
+#inspector details span{margin:4px 0}
