@@ -49,3 +49,9 @@ Usa un directorio privado nuevo por proyecto fuera de los repositorios. No compa
 Con el servicio y el portal actualizados como carpetas hermanas, ejecuta `python3 -B ../agentic-sdlc-brain/demo.py` desde el portal. Abre la dirección de revisión local, selecciona **Conocimiento** y elige el traslado pendiente. Verifica la propiedad, el identificador de ficha, la fuente y el instante de vigencia. Confirma la continuidad o descarta la propuesta y examina el historial. No se mueve ningún archivo. La confirmación solo acredita la actuación del rol local.
 
 La prueba `python3 -B -m unittest test_transfer` recorre ambos desenlaces por teclado y comprueba la respuesta a una segunda revisión concurrente.
+
+## Revisar propuestas de un lote
+
+En **Conocimiento**, abre una ficha de **Por revisar**. Comprueba su fuente y despliega «Procedencia del envío» si está cerrado. El productor y la revisión de origen son declaraciones. El actor local describe la credencial que usó el remitente. La hora observada puede faltar. La de recepción procede del servidor.
+
+«Confirmar solo esta ficha» mantiene las demás propuestas en su estado actual. Escape cancela antes de guardar. Tras confirmar, vuelve a la ficha para consultar la procedencia. Una confirmación no activa una norma. Usar el servidor y el portal actualizados. Para ejecutar `test_batch_review.py` se necesitan los tres repositorios hermanos, Playwright y Chromium.

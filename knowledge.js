@@ -200,8 +200,13 @@ function sourceLine(record) {
   return title + " · rev. " + record.revision + " · " + record.source;
 }
 function reviewAction(catalog, record, target) {
-  const action = actions[target][0];
-  return button(action, () => editor(catalog,"review",action + " registro",action, fields => {
+  const single = record.batch && target === "confirmed";
+  const action = single ? "Confirmar solo esta ficha" : actions[target][0];
+  return button(action, () => editor(catalog,"review",single ? action : action + " registro",action, fields => {
+    if (record.batch) {
+      fields.append(node("p","Envío " + record.batch.request_id + " · Ficha " + record.batch.position +
+        " de " + record.batch.size + ". Las demás fichas conservan su estado."));
+    }
     fields.append(node("strong",sourceLine(record)),node("p", target === "withdrawn" ?
       "El registro y sus vínculos desaparecerán de futuras consultas." :
       target === "confirmed" ? "Quedará disponible para este proyecto. Confirmarlo no crea una norma." :
@@ -257,6 +262,29 @@ function inspectMove(detail, catalog, move) {
   }
   detail.append(choices);
 }
+function showBatch(detail, batch, pending) {
+  const block = node("details","");
+  block.className = "batch";
+  block.open = true;
+  const list = node("dl","");
+  const row = (label, value) => {
+    const pair = node("div","");
+    pair.append(node("dt",label),node("dd",value));
+    list.append(pair);
+  };
+  row("Productor declarado",batch.producer);
+  row("Actor local",batch.actor === "client" ? "Cliente" : "Revisión local");
+  row(batch.repository ? "Repositorio" : "Ámbito",batch.repository || "Organización");
+  row("Revisión de origen",batch.source_revision);
+  row("Observado",batch.observed_at ? utc(batch.observed_at) : "Sin declarar");
+  row("Recibido",utc(batch.received_at));
+  row("Trabajo",batch.work ? batch.work.system + " · " + batch.work.id : "Sin declarar");
+  row("Identificador del envío",batch.request_id);
+  block.append(node("summary","Procedencia del envío · Ficha " + batch.position + " de " + batch.size), list,
+    node("p",pending ? "La recepción del lote deja cada ficha pendiente de revisión." :
+      "La confirmación de esta ficha es independiente de las demás."));
+  detail.append(block);
+}
 function inspect(catalog, record, links, items, locations=[]) {
   const detail = el("inspector");
   detail.replaceChildren();
@@ -272,6 +300,7 @@ function inspect(catalog, record, links, items, locations=[]) {
   } else describe(detail,catalog,record);
   detail.append(node("h3","Fuente declarada"),node("p",record.source),
     node("span",record.id + " · rev. " + record.revision + " · catálogo " + record.version));
+  if (record.batch) showBatch(detail, record.batch, pending);
   const actionsRow = node("div","");
   actionsRow.className = "choices";
   detail.append(actionsRow);
