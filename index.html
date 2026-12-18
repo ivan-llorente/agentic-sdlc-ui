@@ -6,6 +6,7 @@
   <title>Memoria · Agentic SDLC</title>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
+  <script defer src="/knowledge.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -23,15 +24,31 @@
   <div class="tools">
     <button id="confirmed" aria-pressed="true">Confirmadas</button>
     <button id="pending" aria-pressed="false">Por revisar</button>
+    <button id="knowledge" aria-pressed="false">Conocimiento</button>
     <button id="refresh" title="Actualizar" aria-label="Actualizar">↻</button>
   </div>
   <p role="status" id="status"></p>
-  <section class="layout" aria-label="Decisiones">
+  <section id="decisions" class="layout" aria-label="Decisiones">
     <aside><div class="search"><input id="query" type="search" placeholder="Buscar por texto o fuente" aria-label="Buscar por texto o fuente"></div>
       <div id="list"></div></aside>
     <article id="detail" tabindex="-1"></article>
   </section>
+  <section id="explorer" hidden aria-label="Conocimiento del proyecto">
+    <div id="catalogBar"></div>
+    <div class="layout">
+      <aside id="directory"></aside>
+      <article id="inspector" tabindex="-1"></article>
+    </div>
+  </section>
 </main>
+<dialog id="edit" aria-labelledby="editTitle">
+  <form>
+    <h2 id="editTitle"></h2>
+    <div id="fields"></div>
+    <p class="error" role="alert"></p>
+    <footer><button type="button">Cancelar</button><button type="submit" class="primary" id="save"></button></footer>
+  </form>
+</dialog>
 <dialog id="compose" aria-labelledby="composeTitle">
   <form><h2 id="composeTitle">Nueva propuesta</h2>
     <label>Tipo<select name="kind"><option value="MD">Microdecisión</option><option>ADR</option><option>PDR</option></select></label>
