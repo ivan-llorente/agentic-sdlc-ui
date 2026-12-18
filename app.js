@@ -18,10 +18,11 @@ async function api(path, data, version = 1) {
     headers: {Authorization:"Bearer " + token, "Content-Type":"application/json"},
     body: data ? JSON.stringify(data) : undefined
   });
-  if (res.status === 401) throw Error("Abre el enlace de revisión que muestra el servidor local.");
-  if (res.status === 404) throw Error("El registro ya no está disponible. Actualiza la vista.");
+  if (res.status === 403) throw Object.assign(Error("Acceso denegado."), {status:403});
+  if (res.status === 401) throw Object.assign(Error("Abre el enlace de revisión que muestra el servidor local."), {status:res.status});
+  if (res.status === 404) throw Object.assign(Error("El registro ya no está disponible. Actualiza la vista."), {status:res.status});
   if (res.status === 400 && version === 2) throw Error("Revisa los identificadores, las propiedades y los tipos admitidos por el catálogo.");
-  if (res.status === 409) throw Error("Esta revisión ya cambió. Cancela y actualiza la lista.");
+  if (res.status === 409) throw Object.assign(Error("Esta revisión ya cambió. Cancela y actualiza la lista."), {status:res.status});
   if (!res.ok) throw Error("No se pudo completar la operación. Revisa los datos y la conexión.");
   const result = await res.json();
   if (result.schema !== version || (el("project").textContent && result.project !== el("project").textContent))

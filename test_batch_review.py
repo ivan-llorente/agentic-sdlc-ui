@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fixture(test):
+def fixture(test, changes=False):
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     data = Path(tmp.name)
@@ -35,11 +35,17 @@ def fixture(test):
 
     document = dict(version=1, request_id="first", source="setup", relations=[], concepts=[
         entry("inventory", "Inventario", []), entry("route", "Ruta", ["method", "pattern"])])
+    if changes:
+        document["concepts"][0]["properties"].extend([
+            dict(id="team", label="Responsable", primitive="string", required=True),
+            dict(id="note", label="Nota", primitive="string", required=False)])
     with urlopen(Request(url + "v2/catalog", json.dumps(document).encode(),
                          {"Authorization": "Bearer " + token, "Content-Type": "application/json"}), timeout=5) as r:
         test.assertEqual(json.load(r)["version"], 2)
     items = [dict(type="inventory", title="Inventario de arquitectura",
                   source="Manifiesto de servicios", values=dict(repo="acme/web"))]
+    if changes:
+        items[0]["values"].update(team="Plataforma", note="Por revisar")
     for method in ["GET", "POST"]:
         items.append(dict(type="route", title=method + " /drafts", source="API",
                           values=dict(repo="acme/web", method=method, pattern="/drafts")))
