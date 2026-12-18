@@ -61,3 +61,13 @@ En Conocimiento, la bandeja «Cambios por revisar» muestra propuestas sobre fic
 En «Retiradas por revisar», comprueba el ámbito, la clave, el UUID y la revisión de la ficha. Contrasta el motivo con ambas fuentes y los vínculos visibles. Una fuente incompleta puede omitir información vigente. «Revisar retirada» abre la confirmación. Escape o «Cancelar» dejan la propuesta pendiente. «Descartar propuesta» mantiene la ficha. Tras confirmar la retirada, las consultas actuales e históricas dejan de mostrar la ficha y sus citas. Dar de alta la misma clave creará otra identidad.
 
 Si cambian los vínculos, vuelve a comprobar el impacto actualizado. Si la propuesta queda obsoleta, consulta la ficha vigente o descarta la propuesta. Si se pierde la respuesta, reintenta en el mismo diálogo para recuperar el recibo sin duplicar la decisión. Si cierras el diálogo, actualiza la bandeja antes de continuar.
+
+## Consultar lecturas técnicas
+
+En **Conocimiento**, elige una entrada de **Lecturas técnicas** por repositorio, tipo y productor. Comprueba qué revisión de origen se leyó y cuándo se recibió. La última integración conocida se registra por separado. Dos identificadores distintos por sí solos no indican cuál es posterior. «Sin información» indica que falta la integración.
+
+Solo una lectura completa permite mostrar «0 fichas» en su ámbito. No acredita la cobertura de otros tipos, productores ni repositorios. Si el servicio deja de responder o cambia la lectura durante la consulta, actualiza la vista. Si la selección anterior ya no existe, vuelve al listado de Conocimiento.
+
+Abre una ficha de la lectura para consultar su fuente. «Ver lectura» regresa al conjunto. «Volver al listado» devuelve el foco a la entrada seleccionada. El productor autorizado gestiona estas fichas. Para corregirlas se necesita una nueva lectura completa. La revisión de propuestas manuales sigue disponible para otras fichas.
+
+La prueba `python3 -B -m unittest test_technical_readings` usa Chromium, Playwright y el servicio local actualizado.

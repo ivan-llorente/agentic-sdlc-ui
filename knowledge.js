@@ -414,6 +414,51 @@ function inspectChange(detail, catalog, record) {
   }
   detail.append(choices);
 }
+function readingCount(count) {
+  return count + (count === 1 ? " ficha" : " fichas");
+}
+function readingMembers(readings, items) {
+  // The list and the reading marks come from different requests. Do not mix generations.
+  const members = new Map(readings.map(r=>[r.id,[]]));
+  const stale = Error("La lectura cambió o está incompleta. Actualiza la vista.");
+  for (const item of items) {
+    if (!item.reading) continue;
+    if (!members.has(item.reading)) throw stale;
+    members.get(item.reading).push(item);
+  }
+  for (const r of readings) {
+    const rows = members.get(r.id);
+    if (!r.id || !r.repository || !r.producer || !r.source_revision ||
+        rows.length !== r.count || rows.some(item=>item.type !== r.type)) throw stale;
+  }
+  return members;
+}
+function backToDirectory(detail) {
+  detail.append(button("Volver al listado",()=>el("directory").querySelector('[aria-current=true]').focus()));
+}
+function inspectReading(detail, catalog, reading, members) {
+  const label = definition(catalog.concepts,reading.type).label;
+  detail.append(node("span","Lectura técnica · "+label+" · "+reading.producer),
+    node("h2",reading.repository),node("h3","Última lectura completa"),
+    node("p",reading.source_revision+" · Recibida el "+utc(reading.received_at)),
+    node("h3","Última integración conocida"),node("p",reading.integrated || "Sin información"));
+  if (reading.integrated && reading.integrated !== reading.source_revision) {
+    const warning = node("p","Revisiones distintas. Falta comprobar qué cambió.");
+    warning.className = "outdated";
+    detail.append(warning);
+  }
+  detail.append(node("h3","Fichas de esta lectura"),
+    node("p","La lectura completa encontró "+readingCount(reading.count)+" en este ámbito."));
+  for (const item of members) {
+    const link = button(item.title,()=>change("knowledge","",item.id));
+    link.className = "edge";
+    link.append(node("span",item.id+" · rev. "+item.revision));
+    detail.append(link);
+  }
+  detail.append(node("span","Para corregir el resultado, revisa la fuente y completa otra lectura."),
+    node("span","Generación "+reading.generation+" · "+reading.id));
+  backToDirectory(detail);
+}
 function showVersions(detail, history) {
   const box = node("details","");
   box.append(node("summary","Historial de contenido · "+history.length));
@@ -421,7 +466,9 @@ function showVersions(detail, history) {
     box.append(node("h3","Rev. "+row.revision+" · "+utc(row.changed)),node("strong",row.title),
       node("p",JSON.stringify(row.values)),node("p","Fuente · "+row.source),
       node("span","Catálogo "+row.version+" · "+row.evidence));
-    if (row.batch) {
+    if (row.reading) {
+      box.append(node("span","Lectura técnica · "+row.reading));
+    } else if (row.batch) {
       showBatch(box,row.batch,false,false);
     }
   }
@@ -443,7 +490,10 @@ function inspect(catalog, record, links, items, locations=[], history=[]) {
   } else describe(detail,catalog,record);
   detail.append(node("h3","Fuente declarada"),node("p",record.source),
     node("span",record.id + " · rev. " + record.revision + " · catálogo " + record.version));
-  if (record.batch) showBatch(detail, record.batch, pending);
+  if (record.reading) {
+    detail.append(node("strong","Derivada del código · Gestionada por el productor"),
+      node("p","Para corregir esta ficha, revisa la fuente y completa otra lectura."));
+  } else if (record.batch) showBatch(detail, record.batch, pending);
   const actionsRow = node("div","");
   actionsRow.className = "choices";
   detail.append(actionsRow);
@@ -466,7 +516,9 @@ function inspect(catalog, record, links, items, locations=[], history=[]) {
   const relations = catalog.relations.filter(r=>r.origin===record.type && items.some(i=>i.type===r.target));
   if (relations.length)
     actionsRow.append(button("Vincular ficha", () => editLink(catalog,record,items,relations), true));
-  if (record.type === "decision") {
+  if (record.reading) {
+    actionsRow.append(button("Ver lectura",()=>change("knowledge","",record.reading)));
+  } else if (record.type === "decision") {
     actionsRow.append(button("Ver decisión",()=>change("confirmed","",record.id)));
   } else actionsRow.append(reviewAction(catalog,record,"withdrawn"));
   detail.append(node("h3","Vínculos confirmados"));
@@ -487,6 +539,7 @@ function inspect(catalog, record, links, items, locations=[], history=[]) {
     withdraw.textContent = "Retirar vínculo";
     detail.append(b,source,withdraw);
   }
+  if (record.reading) backToDirectory(detail);
 }
 async function explore(message, focus) {
   const seq = ++request;
@@ -500,14 +553,18 @@ async function explore(message, focus) {
     const catalog = await getKnowledge("catalog");
     if (catalog.capabilities.primitives.some(p=>!["string","integer","boolean"].includes(p)))
       throw Error("El catálogo incluye tipos de valor incompatibles. Actualiza el cliente.");
-    const [{items},{items:pending,moves=[],changes=[],withdrawals=[]}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
+    const [{items},{items:pending,moves=[],changes=[],withdrawals=[],readings=[]}] =
+      await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
     if (seq !== request) return;
-    const all = [...withdrawals,...changes,...moves,...pending,...items];
+    const members = readingMembers(readings,items);
+    const all = [...withdrawals,...changes,...moves,...pending,...readings,...items];
     const current = focus ? all.find(r=>r.id===focus) : all[0];
-    if (focus && !current) throw Error("La ficha ya no está disponible. Abre Conocimiento para elegir otra.");
+    if (focus && !current) throw Error("La selección ya no está disponible. Abre Conocimiento para consultar las entradas actuales.");
     const answer = current?.state === "confirmed" ?
       await getKnowledge("items?id=" + encodeURIComponent(current.id)) : null;
     if (seq !== request) return;
+    if (answer && answer.item.reading !== current.reading)
+      throw Error("La lectura cambió. Actualiza la vista.");
     if (all.some(row=>row.version>catalog.version || row.links?.some(link=>link.version>catalog.version)) ||
         answer?.links.some(link=>link.version>catalog.version))
       throw Error("El catálogo cambió. Actualiza la vista.");
@@ -516,12 +573,17 @@ async function explore(message, focus) {
       button("Tipos de ficha",()=>editType(catalog,false)),
       button("Tipos de vínculo",()=>editType(catalog,true)));
     if (catalog.concepts.length>1) bar.append(button("Nueva ficha",()=>editItem(catalog),true));
-    for (const [rows,title] of [[withdrawals,"Retiradas por revisar"],[changes,"Cambios por revisar"],[moves,"Traslados pendientes"],[pending,"Por revisar"],[items,"Confirmadas"]]) {
+    for (const [rows,title] of [[withdrawals,"Retiradas por revisar"],[changes,"Cambios por revisar"],[moves,"Traslados pendientes"],[pending,"Por revisar"],[readings,"Lecturas técnicas"],[items,"Confirmadas"]]) {
       if (!rows.length) continue;
       list.append(node("h3",title + " · " + rows.length));
       for (const row of rows) {
         const b = button("",()=>change("knowledge","",row.id));
-        if (rows === withdrawals) {
+        if (rows === readings) {
+          b.append(node("b",row.repository+" · "+definition(catalog.concepts,row.type).label),
+            node("span",row.producer+" · "+readingCount(row.count)));
+        } else if (row.reading) {
+          b.append(node("b",row.title),node("span","Derivada del código · "+definition(readings,row.reading).repository));
+        } else if (rows === withdrawals) {
           const {scope,key} = withdrawalIdentity(definition(catalog.concepts,row.type),row);
           b.append(node("span",scope),node("b",key),
             node("span",(row.obsolete ? "Retirada obsoleta" : "Retirada")+" · rev. "+row.base.revision+" · "+row.batch.source_revision));
@@ -544,19 +606,24 @@ async function explore(message, focus) {
     }
     selected = current?.id;
     if (current?.type === "decision" && answer) inspectedDecision = selected;
-    if (withdrawals.includes(current)) inspectWithdrawal(detail,catalog,current);
+    if (readings.includes(current)) inspectReading(detail,catalog,current,members.get(current.id));
+    else if (withdrawals.includes(current)) inspectWithdrawal(detail,catalog,current);
     else if (current) inspect(catalog,answer?.item || current, answer?.links || [],items,answer?.locations,answer?.history);
     else detail.append(node("h2","Define el vocabulario de tu proyecto"),
       node("p","Crea un tipo de ficha con sus propiedades. Luego registra una ficha y confirma su contenido para poder vincularla."));
-    status.textContent = message || (withdrawals.includes(current) ? "Bandeja de revisión · Comprueba el motivo y el impacto de la retirada." : current?.base ? "Bandeja de revisión · Compara la propuesta con la ficha vigente." : current?.subject ? "Revisa la evidencia antes de confirmar la continuidad de la ficha." : "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.");
+    if (readings.includes(current))
+      status.textContent = message || ["Lectura técnica", current.repository, definition(catalog.concepts,current.type).label,
+        current.producer, readingCount(current.count)].join(" · ");
+    else status.textContent = message || (withdrawals.includes(current) ? "Bandeja de revisión · Comprueba el motivo y el impacto de la retirada." : current?.base ? "Bandeja de revisión · Compara la propuesta con la ficha vigente." : current?.subject ? "Revisa la evidencia antes de confirmar la continuidad de la ficha." : "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.");
     if (focus) detail.focus();
   } catch (e) {
     if (seq !== request) return;
     clear();
     status.className = "error";
-    status.textContent = message + " " + e.message;
+    status.textContent = message + " " + (e instanceof TypeError ?
+      "No se pudo consultar el conocimiento. Comprueba la conexión y actualiza la vista." : e.message);
     if (focus) {
-      detail.append(node("h2","No se puede continuar con esta ficha"),
+      detail.append(node("h2","No se puede continuar con esta selección"),
         button("Volver al catálogo",()=>change("knowledge")));
       detail.focus();
     }
