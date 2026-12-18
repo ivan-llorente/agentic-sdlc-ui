@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def fixture(test, changes=False):
+def fixture(test, changes=False, linked=False):
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     data = Path(tmp.name)
@@ -35,6 +35,11 @@ def fixture(test, changes=False):
 
     document = dict(version=1, request_id="first", source="setup", relations=[], concepts=[
         entry("inventory", "Inventario", []), entry("route", "Ruta", ["method", "pattern"])])
+    if linked:
+        document["relations"].append(dict(id="documents", origin="route", target="inventory", label="Documenta",
+                                          inverse="Documentado por", description="Uso en el inventario"))
+        for prop, label in zip(document["concepts"][1]["properties"], ["Repositorio", "Método", "Ruta"]):
+            prop["label"] = label
     if changes:
         document["concepts"][0]["properties"].extend([
             dict(id="team", label="Responsable", primitive="string", required=True),
@@ -47,7 +52,7 @@ def fixture(test, changes=False):
     if changes:
         items[0]["values"].update(team="Plataforma", note="Por revisar")
     for method in ["GET", "POST"]:
-        items.append(dict(type="route", title=method + " /drafts", source="API",
+        items.append(dict(type="route", title=method + " /drafts", source="Contrato HTTP del servicio" if linked else "API",
                           values=dict(repo="acme/web", method=method, pattern="/drafts")))
     body = dict(request_id="scan-18", version=2, producer="api-indexer", source_revision="a81c92",
                 repository="acme/web", work=dict(system="board", id="T17"),

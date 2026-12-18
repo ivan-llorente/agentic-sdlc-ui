@@ -60,13 +60,14 @@ function editor(catalog, path, title, action, build, returnId) {
       el("save").disabled = cancel.disabled = true;
       const result = await api(path, {...body, request_id:key}, 2);
       if (body.base) {
-        const accepted = body.state === "confirmed";
+        const accepted = body.state === "confirmed" || body.state === "withdrawn";
         if (result.state !== body.state || result.id !== (accepted ? body.base.id : body.id)
             || result.revision !== (accepted ? body.base.revision : body.revision) + 1
             || (accepted && result.proposal !== body.id) || result.error) throw Error();
       }
       el("edit").close();
-      const message = body.base ? (body.state === "confirmed" ? "Cambio confirmado · rev. "+result.revision+"." : "Propuesta descartada.") :
+      const message = body.base && body.state === "withdrawn" ? "Retirada confirmada. La ficha y sus citas ya no están disponibles." :
+        body.base ? (body.state === "confirmed" ? "Cambio confirmado · rev. "+result.revision+"." : "Propuesta descartada.") :
         path === "catalog" ? "Catálogo publicado." :
         path === "review" ? "Revisión guardada." : "Propuesta pendiente de confirmación.";
       change("knowledge", message, returnId || (result.state === "pending" || result.state === "confirmed" ? result.id : null));
@@ -74,7 +75,9 @@ function editor(catalog, path, title, action, build, returnId) {
       if (path === "review" && last && JSON.parse(last).base) {
         if ([401,403,404,409].includes(e.status)) {
           el("edit").close();
-          change("knowledge",e.status === 409 ? "La revisión cambió. Comprueba el estado actual." : e.message,selected);
+          const conflict = JSON.parse(last).impact ? "La ficha o sus vínculos cambiaron. Revisa de nuevo el impacto." :
+            "La revisión cambió. Comprueba el estado actual.";
+          change("knowledge",e.status === 409 ? conflict : e.message,selected);
           return;
         }
         error.textContent = "Resultado desconocido. Reintenta en este diálogo con la misma solicitud o cancela y actualiza la lista.";
@@ -304,6 +307,53 @@ function identityLine(type, record) {
   const fields = type.identity.fields.map(name=>name+" = "+JSON.stringify(values[name]));
   return [type.label, record.batch.repository || "Organización", fields.join(" · ") || "Ficha única"].join(" · ");
 }
+function withdrawalIdentity(type, record) {
+  const fields = type.identity.fields.map(id=>definition(type.properties,id).label+" = "+JSON.stringify(record.key[id]));
+  const scope = type.identity.scope === "repository" ? record.batch.repository : "Organización";
+  return {scope:display(type)+" · "+scope, key:fields.join(" · ") || "Ficha única"};
+}
+function inspectWithdrawal(detail, catalog, record) {
+  const {current,base,links,impact} = record;
+  const {scope,key} = withdrawalIdentity(definition(catalog.concepts, record.type),record);
+  detail.append(node("span","Retirada propuesta · "+scope),node("h2",current.title),
+    node("p",key+" · Revisión de partida "+base.revision),
+    node("span","Ficha · "+base.id),node("span","Propuesta · "+record.id));
+  if (record.obsolete) {
+    const warning = node("p","La propuesta está obsoleta. Ahora está vigente la rev. "+current.revision+
+      ". Consulta la ficha antes de proponer otra retirada.");
+    warning.className = "outdated";
+    detail.append(warning);
+  }
+  detail.append(node("h3","Fuente vigente"),node("p",current.source),
+    node("h3","Motivo y evidencia"),node("p",record.reason),node("p","Fuente de la propuesta · "+record.source));
+  showBatch(detail,record.batch,true,false);
+  detail.append(node("p","Una fuente incompleta puede omitir información vigente."));
+  const effect = "La ficha y sus citas dejarán de aparecer incluso en consultas históricas. Las demás fichas se conservan.";
+  if (!record.obsolete) detail.append(node("h3","Impacto de la retirada"),node("p",effect));
+  detail.append(node("strong","Vínculos visibles · "+links.length));
+  for (const link of links) {
+    const relation = definition(catalog.relations,link.type);
+    const label = link.direction === "out" ? relation.label : relation.inverse;
+    detail.append(node("p",label+" · "+link.other.title),node("span",link.other.id+" · rev. "+link.other.revision));
+  }
+  detail.append(node("p","Puede haber otros consumidores fuera de esta vista."));
+  const choices = node("div","");
+  choices.className = "choices";
+  function action(confirm) {
+    const title = confirm ? "Confirmar retirada" : "Descartar propuesta";
+    return button(confirm ? "Revisar retirada" : title,()=>{
+      editor(catalog,"review",title,title, fields=>{
+        fields.append(node("b",scope),node("p",key),node("strong",current.title+" · rev. "+base.revision),
+          node("p",base.id),node("p",confirm ? effect+" Recuperar la clave requerirá una nueva alta." :
+            "Solo se descartará esta propuesta. La ficha vigente seguirá disponible."));
+        return ()=>({...endpoints(record), base, impact, state:confirm ? "withdrawn" : "dismissed"});
+      },confirm ? null : current.id);
+      el("edit").querySelector("footer button").focus();
+    },confirm);
+  }
+  choices.append(action(false),record.obsolete ? button("Ver ficha actual",()=>change("knowledge","",current.id)) : action(true));
+  detail.append(choices);
+}
 function inspectChange(detail, catalog, record) {
   const type = definition(catalog.concepts, record.type);
   const current = record.current;
@@ -450,14 +500,15 @@ async function explore(message, focus) {
     const catalog = await getKnowledge("catalog");
     if (catalog.capabilities.primitives.some(p=>!["string","integer","boolean"].includes(p)))
       throw Error("El catálogo incluye tipos de valor incompatibles. Actualiza el cliente.");
-    const [{items},{items:pending,moves=[],changes=[]}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
+    const [{items},{items:pending,moves=[],changes=[],withdrawals=[]}] = await Promise.all([getKnowledge("items"),getKnowledge("pending")]);
     if (seq !== request) return;
-    const current = [...changes,...moves,...pending,...items].find(r=>r.id===focus) || (!focus && (changes[0] || moves[0] || pending[0] || items[0]));
+    const all = [...withdrawals,...changes,...moves,...pending,...items];
+    const current = focus ? all.find(r=>r.id===focus) : all[0];
     if (focus && !current) throw Error("La ficha ya no está disponible. Abre Conocimiento para elegir otra.");
     const answer = current?.state === "confirmed" ?
       await getKnowledge("items?id=" + encodeURIComponent(current.id)) : null;
     if (seq !== request) return;
-    if ([...items,...pending,...moves,...changes].some(row=>row.version>catalog.version) ||
+    if (all.some(row=>row.version>catalog.version || row.links?.some(link=>link.version>catalog.version)) ||
         answer?.links.some(link=>link.version>catalog.version))
       throw Error("El catálogo cambió. Actualiza la vista.");
     el("project").textContent = catalog.project;
@@ -465,12 +516,16 @@ async function explore(message, focus) {
       button("Tipos de ficha",()=>editType(catalog,false)),
       button("Tipos de vínculo",()=>editType(catalog,true)));
     if (catalog.concepts.length>1) bar.append(button("Nueva ficha",()=>editItem(catalog),true));
-    for (const [rows,title] of [[changes,"Cambios por revisar"],[moves,"Traslados pendientes"],[pending,"Por revisar"],[items,"Confirmadas"]]) {
+    for (const [rows,title] of [[withdrawals,"Retiradas por revisar"],[changes,"Cambios por revisar"],[moves,"Traslados pendientes"],[pending,"Por revisar"],[items,"Confirmadas"]]) {
       if (!rows.length) continue;
       list.append(node("h3",title + " · " + rows.length));
       for (const row of rows) {
         const b = button("",()=>change("knowledge","",row.id));
-        if (row.base) {
+        if (rows === withdrawals) {
+          const {scope,key} = withdrawalIdentity(definition(catalog.concepts,row.type),row);
+          b.append(node("span",scope),node("b",key),
+            node("span",(row.obsolete ? "Retirada obsoleta" : "Retirada")+" · rev. "+row.base.revision+" · "+row.batch.source_revision));
+        } else if (row.base) {
           const type = definition(catalog.concepts,row.type);
           b.append(node("span",identityLine(type,row)),node("b",row.current.title),
             node("span",(row.obsolete ? "Requiere conciliación" : "Cambio sobre rev. "+row.base.revision)+" · "+row.batch.source_revision));
@@ -489,10 +544,11 @@ async function explore(message, focus) {
     }
     selected = current?.id;
     if (current?.type === "decision" && answer) inspectedDecision = selected;
-    if (current) inspect(catalog,answer?.item || current, answer?.links || [],items,answer?.locations,answer?.history);
+    if (withdrawals.includes(current)) inspectWithdrawal(detail,catalog,current);
+    else if (current) inspect(catalog,answer?.item || current, answer?.links || [],items,answer?.locations,answer?.history);
     else detail.append(node("h2","Define el vocabulario de tu proyecto"),
       node("p","Crea un tipo de ficha con sus propiedades. Luego registra una ficha y confirma su contenido para poder vincularla."));
-    status.textContent = message || (current?.base ? "Bandeja de revisión · Compara la propuesta con la ficha vigente." : current?.subject ? "Revisa la evidencia antes de confirmar la continuidad de la ficha." : "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.");
+    status.textContent = message || (withdrawals.includes(current) ? "Bandeja de revisión · Comprueba el motivo y el impacto de la retirada." : current?.base ? "Bandeja de revisión · Compara la propuesta con la ficha vigente." : current?.subject ? "Revisa la evidencia antes de confirmar la continuidad de la ficha." : "Las etiquetas corresponden al catálogo actual. Cada registro conserva su versión de origen.");
     if (focus) detail.focus();
   } catch (e) {
     if (seq !== request) return;
