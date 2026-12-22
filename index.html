@@ -34,6 +34,7 @@
     <article id="detail" tabindex="-1"></article>
   </section>
   <section id="explorer" hidden aria-label="Conocimiento del proyecto">
+    <button id="openCustody" type="button">Actualizaciones del Brain</button>
     <div id="catalogBar"></div>
     <div class="layout">
       <aside id="directory"></aside>
@@ -65,6 +66,13 @@
     <p class="error" role="alert"></p>
     <footer><button type="button" autofocus>Cancelar</button><button class="primary" id="accept"></button></footer>
   </form>
+</dialog>
+<dialog id="custodyLink" aria-labelledby="inviteTitle">
+  <h2 id="inviteTitle">Actualizaciones del Brain</h2>
+  <p>Abre la sesión privada del custodio. Usa únicamente la invitación local entregada por tu operador.</p>
+  <label>Enlace de sesión<input id="invite" type="password" autocomplete="off" spellcheck="false"></label>
+  <p class="error" role="alert"></p>
+  <footer><button id="leaveInvite" autofocus>Cancelar</button><button class="primary" id="goInvite">Abrir sesión</button></footer>
 </dialog>
 </body>
 </html>

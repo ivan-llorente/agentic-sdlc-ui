@@ -104,3 +104,6 @@ dialog p{font-size:14px}
 #inspector .outdated{background:#fff5e3;border-left:4px solid #a85824;padding:12px}
 #inspector .comparison{margin-top:5px}
 #inspector .comparison div{min-width:0}
+#openCustody{margin:0 0 16px}
+#custodyLink{max-width:min(440px,93vw);box-sizing:border-box}
+#custodyLink footer{flex-wrap:wrap}

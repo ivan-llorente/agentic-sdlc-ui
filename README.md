@@ -71,3 +71,9 @@ Solo una lectura completa permite mostrar «0 fichas» en su ámbito. No acredit
 Abre una ficha de la lectura para consultar su fuente. «Ver lectura» regresa al conjunto. «Volver al listado» devuelve el foco a la entrada seleccionada. El productor autorizado gestiona estas fichas. Para corregirlas se necesita una nueva lectura completa. La revisión de propuestas manuales sigue disponible para otras fichas.
 
 La prueba `python3 -B -m unittest test_technical_readings` usa Chromium, Playwright y el servicio local actualizado.
+
+### Actualizaciones del Brain
+
+En Conocimiento, «Actualizaciones del Brain» abre una invitación temporal de un operador local de confianza. También se puede abrir el enlace directamente. Esta vista se ejecuta en un origen local independiente que sirve los tres recursos `custody.html`, `custody.css` y `custody.js`. Requiere un servicio de custodia compatible, un navegador actual con WebAuthn y verificación del usuario. La instalación básica del catálogo por sí sola no emite invitaciones.
+
+El adaptador recibe el secreto de sesión en el fragmento, lo quita de la barra y usa POST JSON autenticado al mismo origen para `login`, `authenticate`, `view`, `check`, `start` y `decide` bajo /api/. No pegar claves privadas ni compartir enlaces. El servidor controla propuesta, permiso y activación. Una decisión solo se presenta como activa tras una nueva consulta verificada.

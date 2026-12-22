@@ -629,3 +629,23 @@ async function explore(message, focus) {
     }
   }
 }
+
+// Keep this capability out of the catalog, URL query string and storage.
+const custodyLink = el("custodyLink");
+el("openCustody").onclick = () => custodyLink.showModal();
+el("leaveInvite").onclick = () => custodyLink.close();
+custodyLink.onclose = () => {
+  el("invite").value = "";
+  custodyLink.querySelector(".error").textContent = "";
+};
+el("goInvite").onclick = () => {
+  const invite = el("invite").value.trim();
+  const match = /^http:\/\/localhost:(\d{4,5})\/#[-_A-Za-z0-9]{43}$/.exec(invite);
+  if (!match || Number(match[1]) < 1024 || Number(match[1]) > 65535) {
+    custodyLink.querySelector(".error").textContent = "Comprueba el enlace de sesión local.";
+    return;
+  }
+  el("invite").value = "";
+  custodyLink.close();
+  location.assign(invite);
+};
