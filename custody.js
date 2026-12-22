@@ -2,6 +2,8 @@
 const $ = id => document.getElementById(id);
 const token = location.hash.slice(1);
 history.replaceState(null,"",location.pathname);
+const pilot=document.documentElement.dataset.pilot==="local";
+let actor, expiry;
 let session, timer, epoch=0;
 const dialog=document.querySelector("dialog");
 const node=(tag,text="",className="")=>{
@@ -101,7 +103,7 @@ function ask(view,action){
     " · Revisión "+view.head.slice(0,12)+". "+(yes?"Ambos textos se activarán juntos en el Brain.":
     "El guardián seguirá sin poder usar este conjunto hasta que se corrija.")+" Git y las normas quedan intactos.";
   $("confirm").className=yes?"primary":"danger";
-  $("confirm").textContent=yes?"Autorizar con clave de acceso":"Rechazar con clave de acceso";
+  $("confirm").textContent=pilot?(yes?"Confirmar actualización":"Confirmar rechazo"):yes?"Autorizar con clave de acceso":"Rechazar con clave de acceso";
   $("confirm").onclick=async()=>{
     dialog.close();
     reset();
@@ -109,7 +111,8 @@ function ask(view,action){
     status("Verificando decisión…");
     const target={action,key:view.key};
     try{
-      const response=await credential(await call("start",target));
+      const challenge=await call("start",target);
+      const response=pilot?challenge.nonce:await credential(challenge);
       if(epoch!==id)return;
       await call("decide",{...target,response});
       if(epoch!==id)return;
@@ -124,7 +127,7 @@ function ask(view,action){
   dialog.showModal(); $("cancel").focus();
 }
 function display(v,action){
-  $("actor").textContent="Custodio · Sesión verificada";
+  $("actor").textContent=pilot?"Piloto local · "+actor:"Custodio · Sesión verificada";
   $("test").textContent=v.trial?"Ensayo · Sin efectos reales":"";
   const keys=Object.keys(v.after);
   const count=keys.filter(k=>v.before[k]!==v.after[k]).length;
@@ -138,6 +141,40 @@ function display(v,action){
   };
   const [title,text,color]=states[v.status];
   status(title,color); $("subtitle").textContent=text;
+  if(pilot){
+    const heading=document.querySelector("h1");
+    heading.tabIndex=-1;
+    heading.textContent="Bandeja de conocimiento";
+    const panel=node("article","","inbox");
+    const changed=keys.filter(k=>v.before[k]!==v.after[k]).map(k=>k.split("/").pop());
+    const row=node("div","","title"),info=node("div","","text");
+    info.append(node("h2","Índice de Arquitectura"),node("p",pending?
+      changed.join(" · ")+" · "+count+" de 2 fuentes con cambios":text,"sub"));
+    row.append(node("span","▤","icon"),info);
+    panel.append(row);
+    if(pending){
+      status("1 pendiente","amber");
+      $("subtitle").textContent="Revisa las propuestas antes de incorporarlas al índice del Brain.";
+      const open=button("Revisar propuesta →","primary",()=>{
+        panel.remove();
+        heading.textContent="Actualización de Arquitectura";
+        $("subtitle").textContent=text;
+        $("content").append(button("← Volver a la bandeja","back",()=>refresh()));
+        renderPair();
+        heading.focus();
+      });
+      row.append(open);
+      panel.append(node("hr"),node("p","El guardián espera tu decisión. Git y las normas quedan intactos."));
+    }else{
+      $("subtitle").textContent=v.status==="current"||v.status==="rejected"?"0 pendientes":"";
+      row.append(button("Consultar estado","",()=>refresh()));
+    }
+    $("content").append(panel);
+    heading.focus();
+    return;
+  }
+  renderPair();
+  function renderPair(){
   const grid=node("div","","grid"),list=node("section"),side=node("aside");
   keys.forEach((k,i)=>list.append(card(k,v.before[k],v.after[k],i)));
   side.append(node("h2",pending?"Decisión del custodio":"Estado del índice"));
@@ -149,10 +186,11 @@ function display(v,action){
   side.append(meta,details("Ver huellas completas","Base\n"+v.base+"\nRevisión\n"+v.head+"\nConjunto\n"+v.key),node("hr"));
   if(pending){
     side.append(node("p","Tu decisión afecta a las dos fuentes del índice. Git y las normas quedan intactos."),
-      button("Autorizar indexación","primary",()=>ask(v,"approve")),
-      button("Rechazar indexación","danger",()=>ask(v,"reject")),node("p","Confirma con tu clave de acceso.","helper"));
+      button(pilot?"Actualizar índice":"Autorizar indexación","primary",()=>ask(v,"approve")),
+      button(pilot?"Rechazar propuesta":"Rechazar indexación","danger",()=>ask(v,"reject")),node("p",pilot?"El rechazo se conserva para este contenido.":"Confirma con tu clave de acceso.","helper"));
   }else side.append(node("p",text),button("Consultar estado","",()=>refresh()));
   grid.append(list,side); $("content").append(grid);
+  }
 }
 async function refresh(action){
   reset();clearTimeout(timer);
@@ -175,4 +213,25 @@ async function refresh(action){
 $("cancel").onclick=()=>dialog.close();
 $("reload").onclick=()=>refresh();
 window.addEventListener("pagehide",()=>{clearTimeout(timer);reset();session=null});
-login();
+async function enterPilot(){
+  document.title="SoDeLiC · Bandeja de conocimiento";
+  document.querySelector(".crumb").textContent="Conocimiento　 /　 Bandeja";
+  document.querySelector("h1").textContent="Bandeja de conocimiento";
+  $("content").before(node("p","Identidad asignada por el operador. Sin verificación personal.","helper"));
+  status("Abriendo sesión local…");
+  try{
+    const access=await call("redeem");
+    session=access.session;
+    actor=access.actor;
+    expiry=setTimeout(()=>{
+      session=null;
+      stop(new Error("closed"));
+      $("notice").textContent="La sesión ha caducado. Solicita otra invitación.";
+    },access.remaining*1000);
+    await refresh();
+  }catch(e){
+    stop(e);
+    $("notice").textContent="Invitación no disponible. Solicita otra al operador.";
+  }
+}
+if(pilot)enterPilot();else login();
