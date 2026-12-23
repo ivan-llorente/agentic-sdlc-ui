@@ -10,3 +10,13 @@ article>.sub{margin-top:16px}article pre{font-size:14px}.block p{margin:0}.value
 [data-pilot] .right{overflow-wrap:anywhere}
 [data-pilot] h1:focus{outline:none}
 @media(max-width:640px){[data-pilot] .inbox button,[data-pilot] dialog button{width:100%}}
+.intake .entryText{display:grid;flex:1 1 270px;gap:4px;min-width:0}
+.intake .label{color:var(--muted);font-size:12px;letter-spacing:.04em}
+.intake,.intake pre,dialog h2,main h1{overflow-wrap:anywhere}
+.intake pre{white-space:pre-wrap;max-height:24rem;overflow:auto}
+.intake hr{margin:18px 0}
+.intake .entry{column-gap:20px}
+.intake .block{margin-top:16px}
+.intake .entry .badge{white-space:normal}
+.intake .notice{margin:16px 0}
+@media(max-width:640px){.intake .entryText{flex-basis:100%}.intake .entry{gap:10px}.intake .entry button{width:auto;margin-left:auto}}

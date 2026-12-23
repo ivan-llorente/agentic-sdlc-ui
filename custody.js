@@ -20,6 +20,7 @@ async function call(op,fields={}){
   return response.json();
 }
 function reset(){
+  if(pilot)document.querySelector("h1").textContent="Bandeja de conocimiento";
   epoch++;
   if(dialog.open) dialog.close();
   $("content").replaceChildren();
@@ -126,9 +127,108 @@ function ask(view,action){
   };
   dialog.showModal(); $("cancel").focus();
 }
+let returnTo;
+function intake(v){
+  const kinds={item:"Ficha",evidence:"Evidencia",link:"Relación",reference:"Referencia"};
+  const labels={pending:"Pendiente",approve:"Aprobada",reject:"Rechazada",reference:"Ya incorporada"};
+  const byId=new Map(v.rows.map(r=>[r.id,r]));
+  const heading=document.querySelector("h1"),content=$("content");
+  const pending=v.rows.filter(r=>r.state==="pending").length;
+  const title=r=>r.id+" · "+r.title;
+  const progress=(kind,label)=>{
+    const rows=v.rows.filter(r=>r.kind===kind);
+    return label+" "+rows.filter(r=>r.state!=="pending").length+"/"+rows.length;
+  };
+  heading.tabIndex=-1;
+  function showList(focus){
+    content.replaceChildren();
+    heading.textContent="Bandeja de conocimiento";
+    status(pending?pending+" pendientes":"Revisión completa",pending?"amber":"green");
+    $("subtitle").textContent=v.scope+"　·　"+[progress("item","Fichas"),progress("evidence","Evidencias"),
+      progress("link","Relaciones")].join("　");
+    for(const [question,ids] of v.groups){
+      const section=node("article","","inbox intake");
+      section.append(node("h2",question));
+      if(!content.childElementCount)section.append(node("p",
+        "Decide sobre cada elemento por separado. El índice y las normas quedan intactos.","sub"));
+      for(const id of ids.split(" ")){
+        const r=byId.get(id),row=node("div","","row entry");
+        const info=node("div","","entryText");
+        info.append(node("span",kinds[r.kind]+" · "+id,"label"),node("b",r.title));
+        const open=button(r.state==="pending"?"Revisar →":"Consultar","",()=>detail(r));
+        open.id="entry-"+id;
+        open.setAttribute("aria-label",open.textContent+" "+title(r));
+        row.append(info,node("span",r.missing.length && r.state==="pending"?"Con dependencias":labels[r.state],
+          "badge "+(r.state==="pending"?"amber":r.state==="approve"?"green":"")),open);
+        section.append(node("hr"),row);
+      }
+      content.append(section);
+    }
+    if(focus)$("entry-"+focus)?.focus();
+  }
+  function detail(r){
+    heading.textContent=title(r);
+    $("subtitle").textContent=kinds[r.kind]+" · "+v.scope;
+    status(labels[r.state],r.state==="pending"?"amber":"");
+    content.replaceChildren(button("← Volver a la bandeja","back",()=>showList(r.id)));
+    const panel=node("article","","inbox intake");
+    panel.append(node("h2",r.kind==="link"?"Fundamento del vínculo":"Interpretación y límites"),
+      node("p",r.note),node("p","Fuente · "+v.base.slice(0,12)+"　/　Revisión · "+v.key.slice(0,12),"helper"));
+    for(const c of r.citations){
+      panel.append(block(c.path+" · líneas "+c.lines,c.text));
+    }
+    panel.append(details("Revisiones y huellas completas",[
+      "Fuente "+v.base,"Propuesta "+v.key,...r.citations.map(c=>c.path+" · "+c.lines+" · "+c.sha)].join("\n")));
+    if(r.requires.length){
+      panel.append(node("h3","Referencias y dependencias"));
+      for(const k of r.requires){
+        const d=byId.get(k);
+        panel.append(details(title(d)+" · "+labels[d.state],d.note+"\n\n"+d.citations.map(c=>c.text).join("\n")));
+      }
+    }
+    if(r.state==="pending"){
+      panel.append(node("hr"),node("p","Solo se registra tu decisión para la incorporación. No se publica en el índice ni se crea una norma."));
+      const actions=node("div","","row");
+      if(r.missing.length)panel.append(node("p","Para aprobar, faltan respaldos aprobados · "+r.missing.join(", ")+". Revisa su estado en la bandeja.","notice"));
+      else actions.append(button("Aprobar solo esta "+kinds[r.kind].toLowerCase(),"primary",()=>confirmOne(r,"approve")));
+      actions.append(button("Rechazar propuesta","danger",()=>confirmOne(r,"reject")));
+      panel.append(actions);
+    }else panel.append(node("p",r.kind==="reference"?"Referencia existente de solo lectura.":"Decisión registrada para esta revisión.","receipt"));
+    content.append(panel);
+    heading.focus();
+  }
+  function confirmOne(r,action){
+    const yes=action==="approve";
+    $("question").textContent=(yes?"¿Aprobar ":"¿Rechazar ")+title(r)+"?";
+    $("effect").textContent=v.scope+" · "+v.key.slice(0,12)+". Se registrará solo esta decisión. No se podrá editar en esta versión. El índice y las normas quedan intactos.";
+    $("confirm").textContent=yes?"Confirmar aprobación":"Confirmar rechazo";
+    $("confirm").className=yes?"primary":"danger";
+    $("confirm").onclick=async()=>{
+      returnTo=r.id;
+      reset();clearTimeout(timer);
+      const id=epoch,target={key:v.key,item:r.id,action};
+      status("Verificando decisión…");
+      try{
+        const challenge=await call("start",target);
+        if(id!==epoch)return;
+        await call("decide",{...target,response:challenge.nonce});
+        if(id===epoch)await refresh();
+      }catch(e){if(id===epoch)stop(e)}
+    };
+    dialog.showModal();$("cancel").focus();
+  }
+  showList(returnTo);
+  if(returnTo){
+    const r=byId.get(returnTo);
+    if(r)$("notice").textContent=title(r)+" · "+labels[r.state];
+    returnTo=null;
+  }
+}
+
 function display(v,action){
   $("actor").textContent=pilot?"Piloto local · "+actor:"Custodio · Sesión verificada";
   $("test").textContent=v.trial?"Ensayo · Sin efectos reales":"";
+  if(v.groups)return intake(v);
   const keys=Object.keys(v.after);
   const count=keys.filter(k=>v.before[k]!==v.after[k]).length;
   const pending=v.status==="pending";
