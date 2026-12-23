@@ -7,7 +7,7 @@ header{background:white;border-bottom:1px solid var(--line)}
 .bar{height:70px}
 #project{border-left:1px solid var(--line);padding-left:16px;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 small{margin-left:auto;color:var(--muted)}
-.heading{justify-content:space-between;margin:44px 0 32px}
+.heading{justify-content:space-between;margin:32px 0 20px}
 h1,h2{letter-spacing:-.04em;line-height:1.2}
 h1{font-size:clamp(28px,4vw,40px);font-weight:620}
 h2{font-size:26px}
@@ -51,3 +51,59 @@ dialog p{font-size:14px}
 .layout{display:block}aside{border:0;border-bottom:1px solid var(--line)}
 #list{max-height:200px}small{display:none}.tools{gap:12px}
 }
+[hidden]{display:none!important}
+#catalogBar,.choices{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#catalogBar{margin:0 0 18px}
+#catalogBar b{margin-right:auto}
+#directory{max-height:68vh;overflow:auto;min-width:0}
+#directory h3{margin:20px;font-size:13px;color:var(--muted)}
+#directory button,.edge{display:block;width:100%;text-align:left;border:none;border-top:1px solid var(--line);border-radius:0;padding:16px 20px;overflow-wrap:anywhere}
+#directory button[aria-current=true]{background:#e8f3eb;box-shadow:inset 4px 0 var(--green)}
+#directory button:focus-visible{outline-offset:-4px}
+#directory span,.edge span{display:block;color:var(--muted);font:13px/1.5 system-ui;margin:0 0 4px}
+#directory p{padding:0 20px;font-size:14px}
+#inspector .choices{margin-top:24px}
+#inspector .edge{background:#f6f7f3;border:1px solid var(--line);margin:16px 0 6px;border-radius:10px}
+#inspector .edge:hover{background:#e8f3eb}
+#inspector .caption{font-size:14px;color:var(--muted)}
+#edit{max-height:90dvh}
+#fields fieldset{margin:18px 0 0;padding:0 16px 16px;min-width:0;border-radius:12px;border:1px solid var(--line)}
+#fields label{min-width:0;overflow-wrap:anywhere}
+#fields label:has(input[type=checkbox]){display:flex;gap:8px;align-items:center}
+#fields input[type=checkbox]{width:18px;height:18px;margin:0}
+#fields button{margin-top:14px}
+#fields legend{padding:0 5px;color:var(--green);font-weight:600;font-size:14px}
+@media(max-width:720px){
+  .tools{gap:9px;flex-wrap:wrap}.tools button{font-size:13px;padding:8px 0}
+  .tools #refresh{padding:2px 6px}
+  #directory{max-height:240px;border-bottom:1px solid var(--line)}
+  #catalogBar b{flex-basis:100%}
+}
+#inspector{padding:clamp(20px,3vw,34px)}
+#inspector:focus-visible{outline-offset:-4px}
+#inspector h3{margin:18px 0 0}
+#inspector .choices{margin-top:16px}
+#catalogBar{gap:8px}
+#catalogBar button{padding:9px 12px}
+#fields select{max-width:100%}
+
+.comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.comparison div{padding:14px 16px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:14px}
+.comparison div:last-child{background:#e8f3eb}
+.comparison b{display:block;color:var(--green);font:600 16px/1.5 monospace;margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+#inspector details{margin-top:24px;padding:14px 18px;border:1px solid var(--line);border-radius:10px}
+#inspector summary{cursor:pointer;color:var(--green);font-weight:600}
+#inspector details p{font-size:14px;margin:6px 0}
+#inspector details span{margin:4px 0}
+
+#inspector .batch{background:#f4f8f4;border-color:#cfdfd1;margin-top:18px}
+.batch dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;margin:16px 0}
+.batch dt{font-size:12px;color:var(--muted)}
+.batch dd{margin:2px 0 0;font-size:14px;font-weight:550;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:720px){.batch dl{grid-template-columns:1fr}}
+#inspector .outdated{background:#fff5e3;border-left:4px solid #a85824;padding:12px}
+#inspector .comparison{margin-top:5px}
+#inspector .comparison div{min-width:0}
+#openCustody{margin:0 0 16px}
+#custodyLink{max-width:min(440px,93vw);box-sizing:border-box}
+#custodyLink footer{flex-wrap:wrap}
